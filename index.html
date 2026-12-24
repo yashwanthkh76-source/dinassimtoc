@@ -49,6 +49,7 @@ button{cursor:pointer}.headbtn{border:0;border-radius:9px;padding:11px 13px;font
 </div>
 <p class="note">Please check the address and order details before sending.</p>
 <button class="send" onclick="sendOrder()">Send order on WhatsApp</button>
+<p id="whatsappFallback" class="note" hidden>If WhatsApp did not open, <a id="whatsappLink" target="_blank" rel="noopener">tap here to open your prepared order</a>.</p>
 </section></div>
 
 <div class="overlay" id="adminOverlay" onclick="outsideClose(event,'adminOverlay')"><section class="panel">
@@ -145,7 +146,10 @@ function sendOrder(){
  if(!name||!phone||!district||!taluk||!village||!/^\d{6}$/.test(pin)||!home){alert('Please fill all delivery details. PIN code must be 6 digits.');return}
  let lines=cart.map(x=>`${x.name}: ${x.qty} ${x.unit} - Rs ${x.price.toFixed(2)}`).join('\n'),total=cart.reduce((s,x)=>s+x.price,0).toFixed(2);
  let msg=`Farmers to Home - Grocery Order\nName: ${name}\nPhone: ${phone}\nDistrict: ${district}\nTaluk: ${taluk}\nVillage: ${village}\nPIN code: ${pin}\nHouse name / house holder name: ${home}\n\nItems:\n${lines}\n\nTotal: Rs ${total}`;
- window.open('https://wa.me/918861232749?text='+encodeURIComponent(msg),'_blank');
+ let link=document.getElementById('whatsappLink');
+ link.href='https://api.whatsapp.com/send?phone=918861232749&text='+encodeURIComponent(msg);
+ document.getElementById('whatsappFallback').hidden=false;
+ link.click();
 }
 function renderAdmin(){document.getElementById('adminList').innerHTML=products.map(p=>`<div class="adminrow"><input aria-label="Product name" value="${esc(p.name)}" onchange="editProduct(${p.id},'name',this.value)"><select aria-label="Category" onchange="editProduct(${p.id},'cat',this.value)">${['Rice & grains','Dal & pulses','Spices','Vegetables','Daily essentials'].map(c=>`<option ${c===p.cat?'selected':''}>${c}</option>`).join('')}</select><input aria-label="Price per kg" type="number" min="0" step="0.01" value="${p.price}" onchange="editProduct(${p.id},'price',this.value)"><button class="del" onclick="deleteProduct(${p.id})">Delete</button></div>`).join('')}
 function editProduct(id,key,value){let p=products.find(x=>x.id===id);if(!p)return;if(key==='price'){let n=Number(value);if(!Number.isFinite(n)||n<0){alert('Enter a valid price.');renderAdmin();return}p.price=n}else p[key]=value;saveProducts();cart.forEach(recalc);updateCart()}
