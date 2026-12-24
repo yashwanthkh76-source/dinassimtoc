@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farmers to Home | Grocery Store</title>
+<style>
+:root{--green:#176b45;--dark:#163326;--pale:#edf6ef;--line:#d7e4d9}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f5f8f5;color:#203127}
+header{background:var(--green);color:#fff;padding:15px 4%;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
+.brand{font-size:21px;font-weight:700}.sub{font-size:12px;margin-top:4px}.headbuttons{display:flex;gap:8px}
+button{cursor:pointer}.headbtn{border:0;border-radius:9px;padding:11px 13px;font-weight:bold;background:#fff;color:var(--green)}
+.intro{padding:22px 4% 8px}.intro h2{margin:0 0 7px}.intro p{margin:0;color:#637168;line-height:1.4}
+.tools{padding:12px 4%;display:flex;gap:9px;flex-wrap:wrap}.tools input,.tools select{font-size:16px;padding:12px;border:1px solid #cbd9cd;border-radius:9px;background:#fff}.tools input{flex:1;min-width:180px}
+.grid{padding:8px 4% 25px;display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px}.emoji{font-size:26px}.card h3{margin:7px 0}.price{font-weight:bold;color:var(--green);font-size:17px}.small{font-size:12px;color:#66746a;margin:8px 0}
+.qtyrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.qtyrow input,.qtyrow select{width:100%;min-width:0;padding:11px;font-size:15px;border:1px solid #b9cabb;border-radius:8px;background:#fff}
+.add{width:100%;margin-top:9px;padding:12px;border:0;border-radius:8px;background:var(--green);color:white;font-size:15px;font-weight:bold}
+.overlay{display:none;position:fixed;inset:0;background:#0008;z-index:10;align-items:flex-start;justify-content:center;padding:18px;overflow:auto}.overlay.show{display:flex}
+.panel{background:#fff;width:min(680px,100%);border-radius:15px;padding:18px;margin:18px auto;box-shadow:0 10px 35px #0003}
+.panelhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.panelhead h2{margin:0}.close{border:0;background:#edf2ed;border-radius:8px;padding:9px 12px;font-size:18px}
+.cartline{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;border-bottom:1px solid #edf1ed;padding:11px 0}.cartline select,.cartline input{padding:8px;border:1px solid #bdcbbf;border-radius:7px;max-width:100px}.remove{border:0;background:#fbeaea;color:#a22;padding:8px;border-radius:7px}
+.total{text-align:right;font-size:21px;font-weight:bold;margin:16px 0}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.formgrid input{width:100%;padding:12px;border:1px solid #bdcbbf;border-radius:8px;font-size:15px}.full{grid-column:1/-1}
+.send{background:#16834f;color:white;border:0;border-radius:9px;padding:14px;font-size:16px;font-weight:bold;width:100%;margin-top:13px}
+.adminlist{display:grid;gap:8px;margin-top:12px}.adminrow{display:grid;grid-template-columns:1fr 110px 75px 70px;gap:7px;align-items:center;border-bottom:1px solid #eee;padding:7px 0}.adminrow input,.adminrow select{width:100%;min-width:0;padding:8px;border:1px solid #cbd9cd;border-radius:7px}.adminrow button,.secondary{padding:8px;border:0;border-radius:7px;background:#eaf2eb;color:var(--green);font-weight:bold}
+.adminadd{display:grid;grid-template-columns:1fr 1fr 110px auto;gap:8px;margin-top:14px}.adminadd input,.adminadd select{min-width:0;padding:10px;border:1px solid #bdcbbf;border-radius:8px}
+.note{font-size:12px;color:#66746a;line-height:1.45}.empty{color:#69766c;padding:12px 0}
+.loginbox{display:grid;gap:10px;margin-top:14px}.loginbox input{width:100%;padding:12px;border:1px solid #bdcbbf;border-radius:8px;font-size:15px}.loginbox button{background:var(--green);color:#fff;border:0;border-radius:8px;padding:12px;font-size:15px;font-weight:bold}.loginerror{min-height:18px;color:#b42318;font-size:13px}
+@media(max-width:520px){.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.adminrow{grid-template-columns:1fr 85px 65px}.adminrow .del{grid-column:3}.adminadd{grid-template-columns:1fr 1fr}.headbtn{padding:10px}.brand{font-size:18px}}
+</style></head>
+<body>
+<header><div><div class="brand">Farmers to Home</div><div class="sub">Groceries & vegetables • ದಿನಸಿ ಮತ್ತು ತರಕಾರಿಗಳು</div></div><div class="headbuttons"><button class="headbtn" onclick="openCart()">🛒 Cart (<span id="count">0</span>)</button><button class="headbtn" onclick="openAdmin()">Manage</button></div></header>
+<section class="intro"><h2>Choose groceries & vegetables (ದಿನಸಿ ಮತ್ತು ತರಕಾರಿಗಳು)</h2><p>Product names include Kannada in brackets. Enter quantity and select grams or kilograms.</p></section>
+<div class="tools"><input id="search" placeholder="Search grocery items..." oninput="renderProducts()"><select id="category" onchange="renderProducts()"><option>All categories</option><option>Rice & grains</option><option>Dal & pulses</option><option>Spices</option><option>Vegetables</option><option>Daily essentials</option></select></div>
+<main class="grid" id="products"></main>
+
+<div class="overlay" id="cartOverlay" onclick="outsideClose(event,'cartOverlay')"><section class="panel">
+<div class="panelhead"><h2>🛒 Your cart</h2><button class="close" onclick="closeCart()">✕</button></div>
+<div id="cartItems" class="empty">Your cart is empty.</div><div class="total">Total: ₹<span id="total">0.00</span></div>
+<h3>Delivery address</h3>
+<div class="formgrid">
+<input id="customer" placeholder="Customer name">
+<input id="phone" placeholder="Customer phone number" inputmode="tel">
+<input id="district" placeholder="District">
+<input id="taluk" placeholder="Taluk">
+<input id="village" placeholder="Village">
+<input id="pincode" placeholder="PIN code" inputmode="numeric" maxlength="6">
+<input class="full" id="home" placeholder="House name / house holder name">
+</div>
+<p class="note">Please check the address and order details before sending.</p>
+<button class="send" onclick="sendOrder()">Send order on WhatsApp</button>
+</section></div>
+
+<div class="overlay" id="adminOverlay" onclick="outsideClose(event,'adminOverlay')"><section class="panel">
+<div class="panelhead"><h2>Manage products & daily prices</h2><button class="close" onclick="closeAdmin()">✕</button></div>
+<p class="note">Change a product name, category or price per kg. Changes are saved in this browser and appear in the customer product list on this device.</p>
+<div id="adminList" class="adminlist"></div>
+<h3>Add a new product</h3>
+<div class="adminadd"><input id="newName" placeholder="Product name"><select id="newCat"><option>Rice & grains</option><option>Dal & pulses</option><option>Spices</option><option>Vegetables</option><option>Daily essentials</option></select><input id="newPrice" type="number" min="0" step="0.01" placeholder="₹ per kg"><button class="secondary" onclick="addProduct()">Add</button></div>
+<p class="note">Important: this simple file saves changes only in the browser where you edit it. For all customers to see the same daily prices on a public website, it needs shared online storage. This login only protects the dashboard in this static file; it is not secure server-side authentication.</p>
+</section></div>
+<div class="overlay" id="loginOverlay" onclick="outsideClose(event,'loginOverlay')"><section class="panel" style="max-width:420px">
+<div class="panelhead"><h2>Manage login</h2><button class="close" onclick="closeLogin()">✕</button></div>
+<div class="loginbox">
+<input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password" onkeydown="if(event.key==='Enter')loginAdmin()">
+<button onclick="loginAdmin()">Sign in</button>
+<div id="loginError" class="loginerror"></div>
+</div>
+</section></div>
+<script>
+const ADMIN_PASSWORD_SHA256='7bf6146115e7045a710c8e99ac76ad0f592dd85472e2be84396bf2f4228d40f0';
+const defaults=[
+['Rice (ಅಕ್ಕಿ)','Rice & grains','🍚',58],['Wheat flour (Atta) (ಗೋಧಿ ಹಿಟ್ಟು)','Rice & grains','🌾',42],['Ragi (ರಾಗಿ)','Rice & grains','🌾',48],
+['Toor dal (ತೊಗರಿಬೇಳೆ)','Dal & pulses','🫘',145],['Moong dal (ಹೆಸರುಬೇಳೆ)','Dal & pulses','🫘',125],['Chana dal (ಕಡಲೆಬೇಳೆ)','Dal & pulses','🫘',95],['Urad dal (ಉದ್ದಿನಬೇಳೆ)','Dal & pulses','🫘',130],['Masoor dal (ಮಸೂರ್ ಬೇಳೆ)','Dal & pulses','🫘',105],['Groundnuts (ಕಡಲೆಕಾಯಿ)','Dal & pulses','🥜',120],
+['Sugar (ಸಕ್ಕರೆ)','Daily essentials','🍬',45],['Salt (ಉಪ್ಪು)','Daily essentials','🧂',22],['Jaggery (ಬೆಲ್ಲ)','Daily essentials','🟤',65],['Cooking oil (ಅಡುಗೆ ಎಣ್ಣೆ)','Daily essentials','🫗',145],['Tea powder (ಚಹಾ ಪುಡಿ)','Daily essentials','🍵',220],
+['Onion (ಈರುಳ್ಳಿ)','Vegetables','🧅',40],['Potato (ಆಲೂಗಡ್ಡೆ)','Vegetables','🥔',35],['Tomato (ಟೊಮೇಟೊ)','Vegetables','🍅',30],['Garlic (ಬೆಳ್ಳುಳ್ಳಿ)','Vegetables','🧄',180],['Ginger (ಶುಂಠಿ)','Vegetables','🫚',120],['Brinjal (ಬದನೆಕಾಯಿ)','Vegetables','🍆',45],['Carrot (ಕ್ಯಾರೆಟ್)','Vegetables','🥕',50],['Cabbage (ಎಲೆಕೋಸು)','Vegetables','🥬',35],['Cauliflower (ಹೂಕೋಸು)','Vegetables','🥦',45],['Beans (ಹುರಳಿಕಾಯಿ)','Vegetables','🫛',70],['Okra / Ladies finger (ಬೆಂಡೆಕಾಯಿ)','Vegetables','🌿',55],['Green chilli (ಹಸಿಮೆಣಸಿನಕಾಯಿ)','Vegetables','🌶️',60],['Cucumber (ಸೌತೆಕಾಯಿ)','Vegetables','🥒',35],['Bottle gourd (ಸೋರೆಕಾಯಿ)','Vegetables','🥒',35],['Beetroot (ಬೀಟ್ರೂಟ್)','Vegetables','🫜',45],['Lemon (ನಿಂಬೆಹಣ್ಣು)','Vegetables','🍋',80],
+['Pumpkin (ಕುಂಬಳಕಾಯಿ)','Vegetables','🎃',35],['Radish (ಮೂಲಂಗಿ)','Vegetables','🥕',35],['Drumstick (ನುಗ್ಗೆಕಾಯಿ)','Vegetables','🥒',60],['Ridge gourd (ಹೀರೆಕಾಯಿ)','Vegetables','🥒',45],['Snake gourd (ಪಡವಲಕಾಯಿ)','Vegetables','🥒',40],['Bitter gourd (ಹಾಗಲಕಾಯಿ)','Vegetables','🥒',55],['Capsicum (ದೊಣ್ಣೆ ಮೆಣಸಿನಕಾಯಿ)','Vegetables','🫑',70],['Raw banana (ಬಾಳೆಕಾಯಿ)','Vegetables','🍌',40],['Sweet potato (ಸಿಹಿ ಗೆಣಸು)','Vegetables','🍠',45],['Coriander leaves (ಕೊತ್ತಂಬರಿ ಸೊಪ್ಪು)','Vegetables','🌿',20],['Mint leaves (ಪುದೀನಾ ಸೊಪ್ಪು)','Vegetables','🌿',20],
+['Chilli powder (ಮೆಣಸಿನ ಪುಡಿ)','Spices','🌶️',260],['Turmeric powder (ಅರಿಶಿನ ಪುಡಿ)','Spices','🟡',220],['Coriander seeds (ಕೊತ್ತಂಬರಿ ಬೀಜ)','Spices','🌿',150],['Cumin seeds (ಜೀರಿಗೆ)','Spices','🌿',320],['Mustard seeds (ಸಾಸಿವೆ)','Spices','🌿',120],['Pepper (ಕಾಳುಮೆಣಸು)','Spices','⚫',650],['Tamarind (ಹುಣಸೆಹಣ್ಣು)','Spices','🟤',180]
+];
+const defaultProducts=defaults.map((p,i)=>({id:i+1,name:p[0],cat:p[1],emoji:p[2],price:p[3]}));
+let savedProducts=JSON.parse(localStorage.getItem('fth_products')||'null');
+// Upgrade older browser-saved catalog: add missing items and restore bilingual names/categories,
+// while keeping any prices the customer/admin previously edited.
+let products=defaultProducts.map(d=>{let old=savedProducts?.find(x=>Number(x.id)===d.id);return old?{...d,...old,name:d.name,cat:d.cat,emoji:d.emoji}:d});
+if(Array.isArray(savedProducts)) products=products.concat(savedProducts.filter(x=>!defaultProducts.some(d=>Number(d.id)===Number(x.id))));
+localStorage.setItem('fth_products',JSON.stringify(products));
+let cart=[];
+function saveProducts(){localStorage.setItem('fth_products',JSON.stringify(products));renderProducts();renderAdmin()}
+function renderProducts(){
+ const q=document.getElementById('search').value.toLowerCase(),c=document.getElementById('category').value;
+ document.getElementById('products').innerHTML=products.map(p=>p).filter(p=>(c==='All categories'||p.cat===c)&&p.name.toLowerCase().includes(q)).map(p=>`
+ <article class="card"><div class="emoji">${p.emoji||'🛒'}</div><h3>${esc(p.name)}</h3><div class="price">₹${Number(p.price).toFixed(2)} per kg</div><div class="small">Enter quantity and choose unit</div>
+ <div class="qtyrow"><input type="number" id="qty${p.id}" min="1" step="1" value="500" aria-label="Quantity"><select id="unit${p.id}"><option value="g">Grams (g)</option><option value="kg">Kilograms (kg)</option></select></div>
+ <button class="add" onclick="addToCart(${p.id})">＋ Add to cart</button></article>`).join('')||'<p>No products found.</p>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addToCart(id){let p=products.find(x=>x.id===id),qty=Number(document.getElementById('qty'+id).value),unit=document.getElementById('unit'+id).value;if(!qty||qty<0){alert('Enter a valid quantity.');return}let kg=unit==='g'?qty/1000:qty;cart.push({id,name:p.name,qty,unit,price:Number(p.price)*kg});updateCart();alert(p.name+' added to cart.')}
+function updateCart(){
+ document.getElementById('count').textContent=cart.length;
+ document.getElementById('cartItems').innerHTML=cart.length?cart.map((x,i)=>`<div class="cartline"><select aria-label="Change product" onchange="changeCartProduct(${i},this.value)">${products.map(p=>`<option value="${p.id}" ${p.id===x.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><span><input type="number" min="1" value="${x.qty}" onchange="changeCartQty(${i},this.value)"> <select onchange="changeCartUnit(${i},this.value)"><option value="g" ${x.unit==='g'?'selected':''}>g</option><option value="kg" ${x.unit==='kg'?'selected':''}>kg</option></select><br><small>₹${x.price.toFixed(2)}</small></span><button class="remove" onclick="cart.splice(${i},1);updateCart()">Remove</button></div>`).join(''):'<div class="empty">Your cart is empty.</div>';
+ document.getElementById('total').textContent=cart.reduce((s,x)=>s+x.price,0).toFixed(2);
+}
+function recalc(x){let p=products.find(p=>p.id===x.id);if(p){x.name=p.name;x.price=Number(p.price)*(x.unit==='g'?x.qty/1000:x.qty)}}
+function changeCartProduct(i,id){cart[i].id=Number(id);recalc(cart[i]);updateCart()}
+function changeCartQty(i,v){let n=Number(v);if(n>0){cart[i].qty=n;recalc(cart[i]);updateCart()}}
+function changeCartUnit(i,v){cart[i].unit=v;recalc(cart[i]);updateCart()}
+function openCart(){updateCart();document.getElementById('cartOverlay').classList.add('show')}
+function closeCart(){document.getElementById('cartOverlay').classList.remove('show')}
+function openAdmin(){
+ if(sessionStorage.getItem('fth_admin_authenticated')==='true'){
+  renderAdmin();
+  document.getElementById('adminOverlay').classList.add('show');
+  return;
+ }
+ document.getElementById('adminPassword').value='';
+ document.getElementById('loginError').textContent='';
+ document.getElementById('loginOverlay').classList.add('show');
+ setTimeout(()=>document.getElementById('adminPassword').focus(),0);
+}
+function closeLogin(){document.getElementById('loginOverlay').classList.remove('show')}
+async function loginAdmin(){
+ const input=document.getElementById('adminPassword').value;
+ if(!input){document.getElementById('loginError').textContent='Enter the admin password.';return}
+ const bytes=new TextEncoder().encode(input);
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==ADMIN_PASSWORD_SHA256){
+  document.getElementById('loginError').textContent='Incorrect password.';
+  document.getElementById('adminPassword').select();
+  return;
+ }
+ sessionStorage.setItem('fth_admin_authenticated','true');
+ closeLogin();
+ renderAdmin();
+ document.getElementById('adminOverlay').classList.add('show');
+}
+function closeAdmin(){
+ document.getElementById('adminOverlay').classList.remove('show');
+ sessionStorage.removeItem('fth_admin_authenticated');
+}
+function outsideClose(e,id){if(e.target.id===id)document.getElementById(id).classList.remove('show')}
+function sendOrder(){
+ if(!cart.length){alert('Please add groceries first.');return}
+ let name=document.getElementById('customer').value.trim(),phone=document.getElementById('phone').value.trim(),district=document.getElementById('district').value.trim(),taluk=document.getElementById('taluk').value.trim(),village=document.getElementById('village').value.trim(),pin=document.getElementById('pincode').value.trim(),home=document.getElementById('home').value.trim();
+ if(!name||!phone||!district||!taluk||!village||!/^\d{6}$/.test(pin)||!home){alert('Please fill all delivery details. PIN code must be 6 digits.');return}
+ let lines=cart.map(x=>`${x.name}: ${x.qty} ${x.unit} - Rs ${x.price.toFixed(2)}`).join('\n'),total=cart.reduce((s,x)=>s+x.price,0).toFixed(2);
+ let msg=`Farmers to Home - Grocery Order\nName: ${name}\nPhone: ${phone}\nDistrict: ${district}\nTaluk: ${taluk}\nVillage: ${village}\nPIN code: ${pin}\nHouse name / house holder name: ${home}\n\nItems:\n${lines}\n\nTotal: Rs ${total}`;
+ window.open('https://wa.me/918861232749?text='+encodeURIComponent(msg),'_blank');
+}
+function renderAdmin(){document.getElementById('adminList').innerHTML=products.map(p=>`<div class="adminrow"><input aria-label="Product name" value="${esc(p.name)}" onchange="editProduct(${p.id},'name',this.value)"><select aria-label="Category" onchange="editProduct(${p.id},'cat',this.value)">${['Rice & grains','Dal & pulses','Spices','Vegetables','Daily essentials'].map(c=>`<option ${c===p.cat?'selected':''}>${c}</option>`).join('')}</select><input aria-label="Price per kg" type="number" min="0" step="0.01" value="${p.price}" onchange="editProduct(${p.id},'price',this.value)"><button class="del" onclick="deleteProduct(${p.id})">Delete</button></div>`).join('')}
+function editProduct(id,key,value){let p=products.find(x=>x.id===id);if(!p)return;if(key==='price'){let n=Number(value);if(!Number.isFinite(n)||n<0){alert('Enter a valid price.');renderAdmin();return}p.price=n}else p[key]=value;saveProducts();cart.forEach(recalc);updateCart()}
+function deleteProduct(id){if(!confirm('Delete this product?'))return;products=products.filter(p=>p.id!==id);cart=cart.filter(x=>x.id!==id);saveProducts();updateCart()}
+function addProduct(){let name=document.getElementById('newName').value.trim(),cat=document.getElementById('newCat').value,price=Number(document.getElementById('newPrice').value);if(!name||!Number.isFinite(price)||price<0){alert('Enter product name and valid price.');return}products.push({id:Date.now(),name,cat,emoji:'🛒',price});document.getElementById('newName').value='';document.getElementById('newPrice').value='';saveProducts()}
+renderProducts();updateCart();
+</script></body></html>
