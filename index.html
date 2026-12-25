@@ -33,6 +33,7 @@ button{cursor:pointer}.headbtn{border:0;border-radius:9px;padding:11px 13px;font
 <section class="intro"><h2>Choose groceries & vegetables (ದಿನಸಿ ಮತ್ತು ತರಕಾರಿಗಳು)</h2><p>Product names include Kannada in brackets. Enter quantity and select grams or kilograms.</p></section>
 <div class="tools"><input id="search" placeholder="Search grocery items..." oninput="renderProducts()"><select id="category" onchange="renderProducts()"><option>All categories</option><option>Rice & grains</option><option>Dal & pulses</option><option>Spices</option><option>Vegetables</option><option>Daily essentials</option></select></div>
 <main class="grid" id="products"></main>
+<p id="catalogStatus" class="note" style="padding:0 4% 18px" role="status" hidden></p>
 
 <div class="overlay" id="cartOverlay" onclick="outsideClose(event,'cartOverlay')"><section class="panel">
 <div class="panelhead"><h2>🛒 Your cart</h2><button class="close" onclick="closeCart()">✕</button></div>
@@ -54,22 +55,25 @@ button{cursor:pointer}.headbtn{border:0;border-radius:9px;padding:11px 13px;font
 
 <div class="overlay" id="adminOverlay" onclick="outsideClose(event,'adminOverlay')"><section class="panel">
 <div class="panelhead"><h2>Manage products & daily prices</h2><button class="close" onclick="closeAdmin()">✕</button></div>
-<p class="note">Change a product name, category or price per kg. Changes are saved in this browser and appear in the customer product list on this device.</p>
+<p class="note">Changes are saved to the shared catalog and appear for all customers. Only the configured Supabase admin account can edit products.</p>
+<p id="adminStatus" class="note" role="status" hidden></p>
 <div id="adminList" class="adminlist"></div>
 <h3>Add a new product</h3>
 <div class="adminadd"><input id="newName" placeholder="Product name"><select id="newCat"><option>Rice & grains</option><option>Dal & pulses</option><option>Spices</option><option>Vegetables</option><option>Daily essentials</option></select><input id="newPrice" type="number" min="0" step="0.01" placeholder="₹ per kg"><button class="secondary" onclick="addProduct()">Add</button></div>
-<p class="note">Important: this simple file saves changes only in the browser where you edit it. For all customers to see the same daily prices on a public website, it needs shared online storage. This login only protects the dashboard in this static file; it is not secure server-side authentication.</p>
+<p class="note">Product data is shared online. Manage access is protected by Supabase authentication and database row-level security.</p>
 </section></div>
 <div class="overlay" id="loginOverlay" onclick="outsideClose(event,'loginOverlay')"><section class="panel" style="max-width:420px">
 <div class="panelhead"><h2>Manage login</h2><button class="close" onclick="closeLogin()">✕</button></div>
 <div class="loginbox">
-<input id="adminPassword" type="password" autocomplete="current-password" placeholder="Enter admin password" onkeydown="if(event.key==='Enter')loginAdmin()">
+<input id="adminEmail" type="email" autocomplete="username" placeholder="Admin email" onkeydown="if(event.key==='Enter')loginAdmin()">
+<input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password" onkeydown="if(event.key==='Enter')loginAdmin()">
 <button onclick="loginAdmin()">Sign in</button>
 <div id="loginError" class="loginerror"></div>
 </div>
 </section></div>
 <script>
-const ADMIN_PASSWORD_SHA256='7bf6146115e7045a710c8e99ac76ad0f592dd85472e2be84396bf2f4228d40f0';
+const SUPABASE_URL='https://ikqckvidzrnzdnouuawb.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_NW8kD789TGnmMKTbYCblTw_gq01xA4H';
 const defaults=[
 ['Rice (ಅಕ್ಕಿ)','Rice & grains','🍚',58],['Wheat flour (Atta) (ಗೋಧಿ ಹಿಟ್ಟು)','Rice & grains','🌾',42],['Ragi (ರಾಗಿ)','Rice & grains','🌾',48],
 ['Toor dal (ತೊಗರಿಬೇಳೆ)','Dal & pulses','🫘',145],['Moong dal (ಹೆಸರುಬೇಳೆ)','Dal & pulses','🫘',125],['Chana dal (ಕಡಲೆಬೇಳೆ)','Dal & pulses','🫘',95],['Urad dal (ಉದ್ದಿನಬೇಳೆ)','Dal & pulses','🫘',130],['Masoor dal (ಮಸೂರ್ ಬೇಳೆ)','Dal & pulses','🫘',105],['Groundnuts (ಕಡಲೆಕಾಯಿ)','Dal & pulses','🥜',120],
@@ -84,9 +88,41 @@ let savedProducts=JSON.parse(localStorage.getItem('fth_products')||'null');
 // while keeping any prices the customer/admin previously edited.
 let products=defaultProducts.map(d=>{let old=savedProducts?.find(x=>Number(x.id)===d.id);return old?{...d,...old,name:d.name,cat:d.cat,emoji:d.emoji}:d});
 if(Array.isArray(savedProducts)) products=products.concat(savedProducts.filter(x=>!defaultProducts.some(d=>Number(d.id)===Number(x.id))));
-localStorage.setItem('fth_products',JSON.stringify(products));
+let adminAccessToken=sessionStorage.getItem('fth_supabase_access_token')||'';
 let cart=[];
 function saveProducts(){localStorage.setItem('fth_products',JSON.stringify(products));renderProducts();renderAdmin()}
+function setCatalogStatus(message){let status=document.getElementById('catalogStatus');status.textContent=message;status.hidden=!message}
+function setAdminStatus(message){let status=document.getElementById('adminStatus');status.textContent=message;status.hidden=!message}
+function supabaseHeaders(token=''){let headers={'apikey':SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;return headers}
+async function supabaseRequest(path,{method='GET',body,token='',prefer}={}){
+ let headers=supabaseHeaders(token);if(prefer)headers.Prefer=prefer;
+ let response;
+ try{response=await fetch(SUPABASE_URL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)})}
+ catch(error){throw new Error('Could not reach Supabase. Check your internet connection and project URL.')}
+ let text=await response.text(),data=null;
+ try{data=text?JSON.parse(text):null}catch{}
+ if(!response.ok)throw new Error(data?.message||data?.msg||data?.error_description||data?.error||`Supabase request failed (${response.status}).`);
+ return data;
+}
+function productFromDatabase(row){return {id:Number(row.id),name:row.name,cat:row.cat,emoji:row.emoji||'🛒',price:Number(row.price)}}
+async function readSharedProducts(token=''){
+ let rows=await supabaseRequest('/rest/v1/products?select=id,name,cat,emoji,price&order=id.asc',{token});
+ if(!Array.isArray(rows))throw new Error('Supabase returned an invalid product list.');
+ return rows.map(productFromDatabase);
+}
+async function writeSharedProducts(items){
+ await supabaseRequest('/rest/v1/products?on_conflict=id',{method:'POST',body:items,token:adminAccessToken,prefer:'resolution=merge-duplicates,return=minimal'});
+}
+async function loadSharedCatalog(){
+ try{
+  products=await readSharedProducts();
+  localStorage.setItem('fth_products',JSON.stringify(products));
+  setCatalogStatus('');
+  renderProducts();updateCart();
+ }catch(error){
+  setCatalogStatus(`Could not load shared prices. Showing the saved/default catalog instead. ${error.message}`);
+ }
+}
 function renderProducts(){
  const q=document.getElementById('search').value.toLowerCase(),c=document.getElementById('category').value;
  document.getElementById('products').innerHTML=products.map(p=>p).filter(p=>(c==='All categories'||p.cat===c)&&p.name.toLowerCase().includes(q)).map(p=>`
@@ -108,38 +144,45 @@ function changeCartUnit(i,v){cart[i].unit=v;recalc(cart[i]);updateCart()}
 function openCart(){updateCart();document.getElementById('cartOverlay').classList.add('show')}
 function closeCart(){document.getElementById('cartOverlay').classList.remove('show')}
 function openAdmin(){
- if(sessionStorage.getItem('fth_admin_authenticated')==='true'){
+ if(adminAccessToken){
   renderAdmin();
   document.getElementById('adminOverlay').classList.add('show');
   return;
  }
+ document.getElementById('adminEmail').value='';
  document.getElementById('adminPassword').value='';
  document.getElementById('loginError').textContent='';
  document.getElementById('loginOverlay').classList.add('show');
- setTimeout(()=>document.getElementById('adminPassword').focus(),0);
+ setTimeout(()=>document.getElementById('adminEmail').focus(),0);
 }
 function closeLogin(){document.getElementById('loginOverlay').classList.remove('show')}
 async function loginAdmin(){
- const input=document.getElementById('adminPassword').value;
- if(!input){document.getElementById('loginError').textContent='Enter the admin password.';return}
- const bytes=new TextEncoder().encode(input);
- const digest=await crypto.subtle.digest('SHA-256',bytes);
- const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
- if(hash!==ADMIN_PASSWORD_SHA256){
-  document.getElementById('loginError').textContent='Incorrect password.';
-  document.getElementById('adminPassword').select();
+ const email=document.getElementById('adminEmail').value.trim(),password=document.getElementById('adminPassword').value;
+ if(!email||!password){document.getElementById('loginError').textContent='Enter your admin email and password.';return}
+ try{
+  let result=await supabaseRequest('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+  if(!result?.access_token)throw new Error('Supabase did not return an authenticated session.');
+  adminAccessToken=result.access_token;
+  sessionStorage.setItem('fth_supabase_access_token',adminAccessToken);
+  let shared=await readSharedProducts(adminAccessToken);
+  if(!shared.length){
+   await writeSharedProducts(defaultProducts);
+   shared=defaultProducts.map(p=>({...p}));
+  }
+  products=shared;localStorage.setItem('fth_products',JSON.stringify(products));
+  setCatalogStatus('');renderProducts();updateCart();
+  closeLogin();renderAdmin();document.getElementById('adminOverlay').classList.add('show');
+ }catch(error){
+  adminAccessToken='';sessionStorage.removeItem('fth_supabase_access_token');
+  document.getElementById('loginError').textContent=error.message;
   return;
  }
- sessionStorage.setItem('fth_admin_authenticated','true');
- closeLogin();
- renderAdmin();
- document.getElementById('adminOverlay').classList.add('show');
 }
 function closeAdmin(){
  document.getElementById('adminOverlay').classList.remove('show');
- sessionStorage.removeItem('fth_admin_authenticated');
+ adminAccessToken='';sessionStorage.removeItem('fth_supabase_access_token');
 }
-function outsideClose(e,id){if(e.target.id===id)document.getElementById(id).classList.remove('show')}
+function outsideClose(e,id){if(e.target.id!==id)return;if(id==='adminOverlay')closeAdmin();else if(id==='loginOverlay')closeLogin();else document.getElementById(id).classList.remove('show')}
 function sendOrder(){
  if(!cart.length){alert('Please add groceries first.');return}
  let name=document.getElementById('customer').value.trim(),phone=document.getElementById('phone').value.trim(),district=document.getElementById('district').value.trim(),taluk=document.getElementById('taluk').value.trim(),village=document.getElementById('village').value.trim(),pin=document.getElementById('pincode').value.trim(),home=document.getElementById('home').value.trim();
@@ -152,8 +195,31 @@ function sendOrder(){
  link.click();
 }
 function renderAdmin(){document.getElementById('adminList').innerHTML=products.map(p=>`<div class="adminrow"><input aria-label="Product name" value="${esc(p.name)}" onchange="editProduct(${p.id},'name',this.value)"><select aria-label="Category" onchange="editProduct(${p.id},'cat',this.value)">${['Rice & grains','Dal & pulses','Spices','Vegetables','Daily essentials'].map(c=>`<option ${c===p.cat?'selected':''}>${c}</option>`).join('')}</select><input aria-label="Price per kg" type="number" min="0" step="0.01" value="${p.price}" onchange="editProduct(${p.id},'price',this.value)"><button class="del" onclick="deleteProduct(${p.id})">Delete</button></div>`).join('')}
-function editProduct(id,key,value){let p=products.find(x=>x.id===id);if(!p)return;if(key==='price'){let n=Number(value);if(!Number.isFinite(n)||n<0){alert('Enter a valid price.');renderAdmin();return}p.price=n}else p[key]=value;saveProducts();cart.forEach(recalc);updateCart()}
-function deleteProduct(id){if(!confirm('Delete this product?'))return;products=products.filter(p=>p.id!==id);cart=cart.filter(x=>x.id!==id);saveProducts();updateCart()}
-function addProduct(){let name=document.getElementById('newName').value.trim(),cat=document.getElementById('newCat').value,price=Number(document.getElementById('newPrice').value);if(!name||!Number.isFinite(price)||price<0){alert('Enter product name and valid price.');return}products.push({id:Date.now(),name,cat,emoji:'🛒',price});document.getElementById('newName').value='';document.getElementById('newPrice').value='';saveProducts()}
-renderProducts();updateCart();
+async function editProduct(id,key,value){
+ let p=products.find(x=>x.id===id);if(!p)return;
+ let updated={...p};
+ if(key==='price'){let n=Number(value);if(!Number.isFinite(n)||n<0){alert('Enter a valid price.');renderAdmin();return}updated.price=n}else updated[key]=value;
+ try{
+  await supabaseRequest(`/rest/v1/products?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:{[key]:updated[key]},token:adminAccessToken,prefer:'return=minimal'});
+  products=products.map(item=>item.id===id?updated:item);saveProducts();cart.forEach(recalc);updateCart();setAdminStatus('Product saved and shared with customers.');
+ }catch(error){renderAdmin();setAdminStatus(`Could not save product online. ${error.message}`)}
+}
+async function deleteProduct(id){
+ if(!confirm('Delete this product for all customers?'))return;
+ try{
+  await supabaseRequest(`/rest/v1/products?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',token:adminAccessToken,prefer:'return=minimal'});
+  products=products.filter(p=>p.id!==id);cart=cart.filter(x=>x.id!==id);saveProducts();updateCart();setAdminStatus('Product deleted for all customers.');
+ }catch(error){setAdminStatus(`Could not delete product online. ${error.message}`)}
+}
+async function addProduct(){
+ let name=document.getElementById('newName').value.trim(),cat=document.getElementById('newCat').value,price=Number(document.getElementById('newPrice').value);
+ if(!name||!Number.isFinite(price)||price<0){alert('Enter product name and valid price.');return}
+ let product={id:Date.now(),name,cat,emoji:'🛒',price};
+ try{
+  await writeSharedProducts([product]);products.push(product);saveProducts();
+  document.getElementById('newName').value='';document.getElementById('newPrice').value='';
+  setAdminStatus('Product added and shared with customers.');
+ }catch(error){setAdminStatus(`Could not add product online. ${error.message}`)}
+}
+renderProducts();updateCart();loadSharedCatalog();
 </script></body></html>
